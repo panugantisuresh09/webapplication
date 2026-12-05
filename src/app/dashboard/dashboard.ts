@@ -1,6 +1,8 @@
-import { Component } from '@angular/core';
+import { Component, inject } from '@angular/core';
 import { Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
 import { AuthState } from '../auth.guard';
+import { Store } from '@ngrx/store';
+import { resetCommerceState } from '../store/commerce.actions';
 
 @Component({
   selector: 'app-dashboard',
@@ -9,6 +11,7 @@ import { AuthState } from '../auth.guard';
   styleUrl: './dashboard.css',
 })
 export class Dashboard {
+  private readonly store = inject(Store);
   constructor(
     private readonly authState: AuthState,
     private readonly router: Router,
@@ -16,6 +19,7 @@ export class Dashboard {
 
   logout(): void {
     this.authState.logout();
+    this.store.dispatch(resetCommerceState());
     void this.router.navigate(['/login']);
   }
 }

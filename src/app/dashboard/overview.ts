@@ -1,11 +1,20 @@
-import { Component } from '@angular/core';
+import { Component, OnInit, computed, inject } from '@angular/core';
 import { RouterLink } from '@angular/router';
+import { Store } from '@ngrx/store';
+import { selectCommerce } from '../store/commerce.selectors';
+import { DataLoader } from '../shared/data-loader';
+import { loadDashboardData } from '../store/commerce.actions';
 
 @Component({
   selector: 'app-dashboard-overview',
-  imports: [RouterLink],
+  imports: [RouterLink, DataLoader],
   template: `
     <section class="workspace-page">
+      <app-data-loader
+        [loading]="loading()"
+        [error]="error()"
+        message="Loading dashboard data from the APIs…"
+      />
       <div class="workspace-heading">
         <div>
           <span class="workspace-kicker">COMMERCE &amp; SALES MANAGEMENT PLATFORM</span>
@@ -15,7 +24,7 @@ import { RouterLink } from '@angular/router';
         <a routerLink="/orders" class="primary-action">Review orders <span>→</span></a>
       </div>
       <div class="overview-cards">
-        @for (card of stats; track card.label) {
+        @for (card of stats(); track card.label) {
           <article class="overview-card">
             <span>{{ card.label }}</span><strong>{{ card.value }}</strong>
             <small
@@ -33,7 +42,7 @@ import { RouterLink } from '@angular/router';
             </div>
             <a routerLink="/orders">View all</a>
           </div>
-          @for (order of recentOrders; track order.id) {
+          @for (order of recentOrders(); track order.id) {
             <div class="activity-item">
               <span class="activity-mark order-mark">O</span>
               <div>
@@ -52,12 +61,13 @@ import { RouterLink } from '@angular/router';
             </div>
             <a routerLink="/finance">View finance</a>
           </div>
-          @for (item of financeActivity; track item.id) {
+          @for (item of financeActivity(); track item.id) {
             <div class="activity-item">
               <span class="activity-mark payment-mark">$</span>
               <div>
-                <strong>{{ item.title }}</strong
-                ><small>{{ item.detail }} · {{ item.amount }}</small>
+                <strong>{{ item.title }}</strong><small
+                  >{{ item.detail }} · {{ item.amount }}</small
+                >
               </div>
               <time>{{ item.time }}</time>
             </div>
@@ -68,77 +78,76 @@ import { RouterLink } from '@angular/router';
   `,
   styleUrl: './dashboard.css',
 })
-export class DashboardOverview {
-  readonly stats = [
-    {
-      label: 'Total sales (GMV)',
-      value: '$2.48M',
-      trend: '↑ 12.4%',
-      note: 'from last month',
-      icon: '↗',
-    },
-    {
-      label: 'Commission revenue',
-      value: '$186.4K',
-      trend: '↑ 8.6%',
-      note: 'from last month',
-      icon: '◈',
-    },
-    {
-      label: 'Active vendors',
-      value: '1,284',
-      trend: '↑ 5.2%',
-      note: 'from last month',
-      icon: '♙',
-    },
-    { label: 'Pending actions', value: '24', trend: '8', note: 'require review today', icon: '◷' },
-  ];
+export class DashboardOverview implements OnInit {
+  private readonly store = inject(Store);
+  private readonly commerce = this.store.selectSignal(selectCommerce);
+  readonly loading = computed(() => Object.values(this.commerce().loading).some(Boolean));
+  readonly error = computed(() => Object.values(this.commerce().errors).find(Boolean) ?? null);
 
-  readonly recentOrders = [
-    {
-      id: '#ORD-2048',
-      customer: 'Northwest Retail',
-      amount: '$2,480.00',
-      status: 'Confirmed',
-      time: '1 hour ago',
-    },
-    {
-      id: '#ORD-2047',
-      customer: 'Brightline Supplies',
-      amount: '$1,120.00',
-      status: 'Pending',
-      time: '3 hours ago',
-    },
-    {
-      id: '#ORD-2046',
-      customer: 'Harbor Foods',
-      amount: '$3,905.50',
-      status: 'Shipped',
-      time: 'Yesterday',
-    },
-  ];
+  ngOnInit(): void {
+    this.store.dispatch(loadDashboardData());
+  }
+  readonly stats = computed(() => {
+    const { orders, vendors, settlements, loading } = this.commerce();
+    const sales = orders.reduce((sum, order) => sum + order.total, 0);
+    const commission = settlements.reduce((sum, settlement) => sum + settlement.commission, 0);
+    return [
+      {
+        label: 'Total sales (GMV)',
+        value: this.money(sales),
+        trend: loading ? 'Loading' : `${orders.length}`,
+        note: 'cart records loaded',
+        icon: '↗',
+      },
+      {
+        label: 'Commission revenue',
+        value: this.money(commission),
+        trend: loading ? 'Loading' : `${settlements.length}`,
+        note: 'estimated settlements',
+        icon: '◈',
+      },
+      {
+        label: 'Active vendors',
+        value: `${vendors.length}`,
+        trend: loading ? 'Loading' : 'Live',
+        note: 'user records',
+        icon: '♙',
+      },
+      {
+        label: 'Catalog products',
+        value: `${this.commerce().products.length}`,
+        trend: loading ? 'Loading' : 'Live',
+        note: 'product records',
+        icon: '◷',
+      },
+    ];
+  });
 
-  readonly financeActivity = [
-    {
-      id: 'T-9021',
-      title: 'Commission recorded',
-      detail: 'Order #ORD-2041',
-      amount: '$1,860.00',
-      time: '3 hours ago',
-    },
-    {
-      id: 'T-9020',
-      title: 'Settlement completed',
-      detail: 'Weekly payout batch',
-      amount: '$12,400.00',
-      time: 'Yesterday',
-    },
-    {
-      id: 'T-9019',
-      title: 'Payment pending',
-      detail: 'Order #ORD-2044',
-      amount: '$975.00',
-      time: 'Yesterday',
-    },
-  ];
+  readonly recentOrders = computed(() =>
+    this.commerce()
+      .orders.slice(0, 3)
+      .map((order) => ({
+        id: order.orderId,
+        customer: order.customer,
+        amount: this.money(order.total),
+        status: order.status,
+        time: order.placed,
+      })),
+  );
+
+  readonly financeActivity = computed(() =>
+    this.commerce()
+      .settlements.slice(0, 3)
+      .map((settlement) => ({
+        id: settlement.settlementId,
+        title: 'Estimated commission',
+        detail: settlement.period,
+        amount: this.money(settlement.commission),
+        time: 'Live cart data',
+      })),
+  );
+
+  private money(value: number): string {
+    return new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD' }).format(value);
+  }
 }
