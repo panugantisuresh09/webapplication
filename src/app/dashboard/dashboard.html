@@ -7,7 +7,9 @@
 
     <div class="workspace-switcher">
       <span class="workspace-avatar">CP</span>
-      <span><strong>Admin Panel Menu</strong><small>Platform Owner</small></span>
+      <span
+        ><strong>Admin Panel Menu</strong><small>{{ userRole }}</small></span
+      >
       <span class="switcher-chevron">⌄</span>
     </div>
 
@@ -33,7 +35,10 @@
       <a href="#help"><span class="nav-icon">?</span>Help &amp; support</a>
       <div class="sidebar-user">
         <span class="user-avatar">PO</span>
-        <span><strong>Platform Owner</strong><small>Administrator</small></span>
+        <span
+          ><strong>{{ userName }}</strong
+          ><small>{{ userRole }}</small></span
+        >
         <button type="button" (click)="logout()" aria-label="Sign out" title="Sign out">⎋</button>
       </div>
     </div>
@@ -57,10 +62,15 @@
         </button>
         <span class="topbar-divider"></span>
         <a class="topbar-profile" routerLink="/dashboard" aria-label="Platform Owner profile">
-          <span class="user-avatar">PO</span><span>Platform Owner</span><b>⌄</b>
+          <span class="user-avatar">PO</span><span>{{ userName }}</span
+          ><b>⌄</b>
         </a>
       </div>
     </header>
+
+    @if (logoutError) {
+      <p class="logout-error" role="alert">{{ logoutError }}</p>
+    }
 
     <router-outlet />
   </main>

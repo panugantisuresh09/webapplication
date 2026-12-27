@@ -49,64 +49,110 @@
   <section class="form-panel">
     <div class="form-card">
       <h2>Welcome back</h2>
-      <p class="sub">Sign in to the Commerce &amp; Sales Management Platform</p>
+      <p class="sub">
+        {{
+          isResetMode
+            ? 'Choose a new password'
+            : forgotPassword
+              ? 'Request a password reset link'
+              : 'Sign in to the Commerce &amp; Sales Management Platform'
+        }}
+      </p>
 
-      <form (submit)="submitLogin($event)" novalidate>
-        <label for="username">Username or email</label>
-        <div class="field">
-          <input
-            id="username"
-            name="username"
-            type="text"
-            autocomplete="username"
-            placeholder="you@company.com"
-            [(ngModel)]="username"
-            required
-          />
-        </div>
+      <form
+        (submit)="
+          isResetMode
+            ? submitPasswordReset($event)
+            : forgotPassword
+              ? sendPasswordReset($event)
+              : submitLogin($event)
+        "
+        novalidate
+      >
+        @if (!isResetMode) {
+          <label for="username">Email address</label>
+          <div class="field">
+            <input
+              id="username"
+              name="username"
+              type="email"
+              autocomplete="username"
+              placeholder="you@company.com"
+              [(ngModel)]="username"
+              required
+            />
+          </div>
+        }
 
-        <div class="label-row">
-          <label for="password">Password</label>
-          <a href="#forgot">Forgot password?</a>
-        </div>
-        <div class="field">
-          <input
-            id="password"
-            name="password"
-            autocomplete="current-password"
-            [type]="passwordVisible ? 'text' : 'password'"
-            placeholder="Enter your password"
-            [(ngModel)]="password"
-            required
-          />
-          <button
-            type="button"
-            class="toggle"
-            (click)="passwordVisible = !passwordVisible"
-            [attr.aria-label]="passwordVisible ? 'Hide password' : 'Show password'"
-          >
-            {{ passwordVisible ? 'Hide' : 'Show' }}
-          </button>
-        </div>
+        @if (!forgotPassword || isResetMode) {
+          <div class="label-row">
+            <label for="password">{{ isResetMode ? 'New password' : 'Password' }}</label>
+            @if (!isResetMode) {
+              <button
+                type="button"
+                class="link-button"
+                (click)="forgotPassword = true; message = ''"
+              >
+                Forgot password?
+              </button>
+            }
+          </div>
+          <div class="field">
+            <input
+              id="password"
+              name="password"
+              [autocomplete]="isResetMode ? 'new-password' : 'current-password'"
+              [type]="passwordVisible ? 'text' : 'password'"
+              [placeholder]="isResetMode ? 'Enter a new password' : 'Enter your password'"
+              [(ngModel)]="password"
+              required
+            />
+            <button
+              type="button"
+              class="toggle"
+              (click)="passwordVisible = !passwordVisible"
+              [attr.aria-label]="passwordVisible ? 'Hide password' : 'Show password'"
+            >
+              {{ passwordVisible ? 'Hide' : 'Show' }}
+            </button>
+          </div>
 
-        <label class="remember">
-          <input type="checkbox" name="remember" [(ngModel)]="rememberMe" /> Keep me signed in
-        </label>
+          @if (!isResetMode) {
+            <label class="remember">
+              <input type="checkbox" name="remember" [(ngModel)]="rememberMe" /> Keep me signed in
+            </label>
+          }
+        }
 
         @if (message) {
           <p class="error" role="alert">{{ message }}</p>
         }
 
-        <button class="submit" type="submit">Sign in <span>→</span></button>
+        <button class="submit" type="submit" [disabled]="submitting">
+          {{
+            submitting
+              ? 'Please wait…'
+              : isResetMode
+                ? 'Reset password'
+                : forgotPassword
+                  ? 'Send reset link'
+                  : 'Sign in'
+          }}
+          @if (!submitting && !forgotPassword && !isResetMode) {
+            <span>→</span>
+          }
+        </button>
       </form>
 
-      <div class="demo">
-        <div>
-          <strong>Platform Owner demo</strong>
-          <small>admin&#64;commerce.com · Admin&#64;123</small>
-        </div>
-        <button type="button" (click)="fillDemo()">Use demo</button>
-      </div>
+      @if (forgotPassword || isResetMode) {
+        <button
+          type="button"
+          class="link-button back-to-login"
+          (click)="forgotPassword = false; resetToken = null; message = ''"
+        >
+          Back to sign in
+        </button>
+      }
     </div>
 
     <footer>

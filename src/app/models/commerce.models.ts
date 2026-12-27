@@ -5,19 +5,19 @@ export interface Vendor {
   category: string;
   region: string;
   gmv: number;
-  verification: 'Verified';
-  status: 'Active';
+  verification: string;
+  status: string;
 }
 
 export interface CatalogProduct {
-  id: number;
+  id: string;
   sku: string;
   product: string;
   category: string;
   brand: string;
   inventory: number;
   price: number;
-  status: 'Approved' | 'Out of stock';
+  status: string;
 }
 
 export interface CommerceOrder {
@@ -28,7 +28,7 @@ export interface CommerceOrder {
   placed: string;
   total: number;
   fulfillment: string;
-  status: 'Confirmed' | 'Pending';
+  status: string;
 }
 
 export interface Settlement {
@@ -38,5 +38,5 @@ export interface Settlement {
   commissionRate: number;
   commission: number;
   payout: number;
-  status: 'Paid';
+  status: string;
 }

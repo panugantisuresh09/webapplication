@@ -1,14 +1,23 @@
 import { createReducer, on } from '@ngrx/store';
 import { CatalogProduct, CommerceOrder, Settlement, Vendor } from '../models/commerce.models';
+import { DashboardSummary } from '../models/api.models';
 import * as Actions from './commerce.actions';
 
 export interface CommerceState {
+  dashboard: DashboardSummary | null;
   vendors: Vendor[];
   products: CatalogProduct[];
   orders: CommerceOrder[];
   settlements: Settlement[];
-  loading: { vendors: boolean; products: boolean; orders: boolean; settlements: boolean };
+  loading: {
+    dashboard: boolean;
+    vendors: boolean;
+    products: boolean;
+    orders: boolean;
+    settlements: boolean;
+  };
   errors: {
+    dashboard: string | null;
     vendors: string | null;
     products: string | null;
     orders: string | null;
@@ -17,12 +26,13 @@ export interface CommerceState {
 }
 
 export const initialCommerceState: CommerceState = {
+  dashboard: null,
   vendors: [],
   products: [],
   orders: [],
   settlements: [],
-  loading: { vendors: false, products: false, orders: false, settlements: false },
-  errors: { vendors: null, products: null, orders: null, settlements: null },
+  loading: { dashboard: false, vendors: false, products: false, orders: false, settlements: false },
+  errors: { dashboard: null, vendors: null, products: null, orders: null, settlements: null },
 };
 
 export const commerceReducer = createReducer(
@@ -30,8 +40,18 @@ export const commerceReducer = createReducer(
   on(Actions.resetCommerceState, () => initialCommerceState),
   on(Actions.loadDashboardData, (state) => ({
     ...state,
-    loading: { vendors: true, products: true, orders: true, settlements: true },
-    errors: { vendors: null, products: null, orders: null, settlements: null },
+    loading: { ...state.loading, dashboard: true },
+    errors: { ...state.errors, dashboard: null },
+  })),
+  on(Actions.loadDashboardDataSuccess, (state, { summary }) => ({
+    ...state,
+    dashboard: summary,
+    loading: { ...state.loading, dashboard: false },
+  })),
+  on(Actions.loadDashboardDataFailure, (state, { error }) => ({
+    ...state,
+    loading: { ...state.loading, dashboard: false },
+    errors: { ...state.errors, dashboard: error },
   })),
   on(Actions.loadVendors, (state) => ({
     ...state,

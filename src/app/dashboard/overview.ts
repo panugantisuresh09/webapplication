@@ -81,73 +81,68 @@ import { loadDashboardData } from '../store/commerce.actions';
 export class DashboardOverview implements OnInit {
   private readonly store = inject(Store);
   private readonly commerce = this.store.selectSignal(selectCommerce);
-  readonly loading = computed(() => Object.values(this.commerce().loading).some(Boolean));
-  readonly error = computed(() => Object.values(this.commerce().errors).find(Boolean) ?? null);
+  readonly loading = computed(() => this.commerce().loading.dashboard);
+  readonly error = computed(() => this.commerce().errors.dashboard);
 
   ngOnInit(): void {
     this.store.dispatch(loadDashboardData());
   }
   readonly stats = computed(() => {
-    const { orders, vendors, settlements, loading } = this.commerce();
-    const sales = orders.reduce((sum, order) => sum + order.total, 0);
-    const commission = settlements.reduce((sum, settlement) => sum + settlement.commission, 0);
+    const summary = this.commerce().dashboard;
+    const currency = summary?.currency ?? 'USD';
     return [
       {
         label: 'Total sales (GMV)',
-        value: this.money(sales),
-        trend: loading ? 'Loading' : `${orders.length}`,
-        note: 'cart records loaded',
+        value: this.money(summary?.salesGmv ?? 0, currency),
+        trend: summary ? `${summary.orders ?? summary.recentOrders.length}` : '—',
+        note: 'orders in period',
         icon: '↗',
       },
       {
         label: 'Commission revenue',
-        value: this.money(commission),
-        trend: loading ? 'Loading' : `${settlements.length}`,
-        note: 'estimated settlements',
+        value: this.money(summary?.commissionRevenue ?? 0, currency),
+        trend: summary ? `${summary.settlements ?? summary.recentSettlements.length}` : '—',
+        note: 'settlements',
         icon: '◈',
       },
       {
         label: 'Active vendors',
-        value: `${vendors.length}`,
-        trend: loading ? 'Loading' : 'Live',
-        note: 'user records',
+        value: `${summary?.activeVendors ?? 0}`,
+        trend: summary ? 'Live' : '—',
+        note: 'vendor accounts',
         icon: '♙',
       },
       {
         label: 'Catalog products',
-        value: `${this.commerce().products.length}`,
-        trend: loading ? 'Loading' : 'Live',
-        note: 'product records',
+        value: `${summary?.catalogProducts ?? 0}`,
+        trend: summary ? 'Live' : '—',
+        note: 'products',
         icon: '◷',
       },
     ];
   });
 
   readonly recentOrders = computed(() =>
-    this.commerce()
-      .orders.slice(0, 3)
-      .map((order) => ({
-        id: order.orderId,
-        customer: order.customer,
-        amount: this.money(order.total),
-        status: order.status,
-        time: order.placed,
-      })),
+    (this.commerce().dashboard?.recentOrders ?? []).slice(0, 3).map((order) => ({
+      id: order.id,
+      customer: order.customerName,
+      amount: this.money(order.total, order.currency),
+      status: order.status,
+      time: new Date(order.createdAt).toLocaleString(),
+    })),
   );
 
   readonly financeActivity = computed(() =>
-    this.commerce()
-      .settlements.slice(0, 3)
-      .map((settlement) => ({
-        id: settlement.settlementId,
-        title: 'Estimated commission',
-        detail: settlement.period,
-        amount: this.money(settlement.commission),
-        time: 'Live cart data',
-      })),
+    (this.commerce().dashboard?.recentSettlements ?? []).slice(0, 3).map((settlement) => ({
+      id: settlement.id,
+      title: settlement.status,
+      detail: settlement.vendorName,
+      amount: this.money(settlement.commission, settlement.currency),
+      time: new Date(settlement.createdAt).toLocaleString(),
+    })),
   );
 
-  private money(value: number): string {
-    return new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD' }).format(value);
+  private money(value: number, currency: string): string {
+    return new Intl.NumberFormat('en-US', { style: 'currency', currency }).format(value);
   }
 }
