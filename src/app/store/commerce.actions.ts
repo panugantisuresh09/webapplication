@@ -1,8 +1,17 @@
 import { createAction, props } from '@ngrx/store';
 import { CatalogProduct, CommerceOrder, Settlement, Vendor } from '../models/commerce.models';
+import { DashboardSummary } from '../models/api.models';
 
 export const resetCommerceState = createAction('[Commerce] Reset state');
 export const loadDashboardData = createAction('[Dashboard Page] Load dashboard data');
+export const loadDashboardDataSuccess = createAction(
+  '[Dashboard API] Load dashboard data success',
+  props<{ summary: DashboardSummary }>(),
+);
+export const loadDashboardDataFailure = createAction(
+  '[Dashboard API] Load dashboard data failure',
+  props<{ error: string }>(),
+);
 
 export const loadVendors = createAction('[Vendors Page] Load vendors');
 export const loadVendorsSuccess = createAction(

@@ -10,8 +10,47 @@
       <h1>Finance</h1>
       <p>Configure commissions, automate payouts, and review invoicing and settlements.</p>
     </div>
-    <button class="data-action" type="button">Export settlements</button>
+    <div class="mutation-actions">
+      <button class="secondary-action" type="button" (click)="showCreateForm = !showCreateForm">
+        Generate settlement
+      </button>
+      <button class="data-action" type="button" (click)="exportSettlements()">
+        Export settlements
+      </button>
+    </div>
   </header>
+  @if (actionMessage) {
+    <p class="mutation-message" role="status">{{ actionMessage }}</p>
+  }
+  @if (showCreateForm) {
+    <form class="mutation-form" (submit)="createSettlement($event)">
+      <label
+        >Vendor ID<input name="vendorId" [(ngModel)]="settlementForm.vendorId" required
+      /></label>
+      <label
+        >Period start<input
+          name="periodStart"
+          type="date"
+          [(ngModel)]="settlementForm.periodStart"
+          required
+      /></label>
+      <label
+        >Period end<input
+          name="periodEnd"
+          type="date"
+          [(ngModel)]="settlementForm.periodEnd"
+          required
+      /></label>
+      <div class="mutation-actions">
+        <button class="data-action" type="submit" [disabled]="submitting">
+          {{ submitting ? 'Generating…' : 'Generate' }}
+        </button>
+        <button class="secondary-action" type="button" (click)="showCreateForm = false">
+          Cancel
+        </button>
+      </div>
+    </form>
+  }
   <section class="data-card">
     <header class="data-card-heading">
       <div>
@@ -32,6 +71,7 @@
               <th>COMMISSION</th>
               <th>VENDOR PAYOUT</th>
               <th>STATUS</th>
+              <th>ACTION</th>
             </tr>
           </thead>
           <tbody>
@@ -46,13 +86,24 @@
                 <td>
                   <span class="status-pill">{{ settlement.status }}</span>
                 </td>
+                <td>
+                  @if (settlement.status.toLowerCase() === 'pending') {
+                    <button
+                      class="secondary-action"
+                      type="button"
+                      (click)="initiatePayout(settlement.settlementId)"
+                    >
+                      Pay
+                    </button>
+                  }
+                </td>
               </tr>
             }
           </tbody>
         </table>
       </div>
       <footer class="data-footnote">
-        Settlement values are estimates derived from cart totals at an 8% commission rate.
+        Settlement amounts and commission rates are provided by the commerce API.
       </footer>
     }
   </section>

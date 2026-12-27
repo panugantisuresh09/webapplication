@@ -12,8 +12,53 @@
         Product listing approvals, category mapping, brand management, and global inventory rules.
       </p>
     </div>
-    <button class="data-action" type="button">＋ Add product</button>
+    <button class="data-action" type="button" (click)="showCreateForm = !showCreateForm">
+      ＋ Add product
+    </button>
   </header>
+  @if (actionMessage) {
+    <p class="mutation-message" role="status">{{ actionMessage }}</p>
+  }
+  @if (showCreateForm) {
+    <form class="mutation-form" (submit)="createProduct($event)">
+      <label>Vendor ID<input name="vendorId" [(ngModel)]="productForm.vendorId" required /></label>
+      <label>SKU<input name="sku" [(ngModel)]="productForm.sku" required /></label>
+      <label>Title<input name="title" [(ngModel)]="productForm.title" required /></label>
+      <label
+        >Description<input name="description" [(ngModel)]="productForm.description" required
+      /></label>
+      <label
+        >Category ID<input name="categoryId" [(ngModel)]="productForm.categoryId" required
+      /></label>
+      <label>Brand<input name="brand" [(ngModel)]="productForm.brand" required /></label>
+      <label
+        >Price<input
+          name="price"
+          type="number"
+          min="0"
+          step="0.01"
+          [(ngModel)]="productForm.price"
+          required
+      /></label>
+      <label
+        >Inventory<input
+          name="inventory"
+          type="number"
+          min="0"
+          step="1"
+          [(ngModel)]="productForm.inventory"
+          required
+      /></label>
+      <div class="mutation-actions">
+        <button class="data-action" type="submit" [disabled]="submitting">
+          {{ submitting ? 'Saving…' : 'Create product' }}
+        </button>
+        <button class="secondary-action" type="button" (click)="showCreateForm = false">
+          Cancel
+        </button>
+      </div>
+    </form>
+  }
   <section class="data-card">
     <header class="data-card-heading">
       <div>
@@ -49,7 +94,20 @@
                 <td>{{ product.inventory }}</td>
                 <td class="primary-cell">{{ money(product.price) }}</td>
                 <td>
-                  <span class="status-pill">{{ product.status }}</span>
+                  <select
+                    class="inline-select"
+                    [value]="productStatusValue(product.status)"
+                    (change)="updateProductStatus(product.id, $event)"
+                    [attr.aria-label]="'Product status for ' + product.product"
+                  >
+                    @if (productStatusValue(product.status) === 'out of stock') {
+                      <option value="out of stock" disabled>Out of stock</option>
+                    }
+                    <option value="pending">Pending</option>
+                    <option value="approved">Approved</option>
+                    <option value="rejected">Rejected</option>
+                    <option value="archived">Archived</option>
+                  </select>
                 </td>
               </tr>
             }
@@ -57,7 +115,7 @@
         </table>
       </div>
       <footer class="data-footnote">
-        Product and inventory records are loaded from DummyJSON.
+        Product and inventory records are provided by the commerce API.
       </footer>
     }
   </section>

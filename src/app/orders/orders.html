@@ -6,8 +6,11 @@
       <h1>Orders</h1>
       <p>Track multi-vendor orders, split shipments, cancellations, returns, and disputes.</p>
     </div>
-    <button class="data-action" type="button">Export orders</button>
+    <button class="data-action" type="button" (click)="exportOrders()">Export orders</button>
   </header>
+  @if (actionMessage) {
+    <p class="mutation-message" role="alert">{{ actionMessage }}</p>
+  }
   <section class="data-card">
     <header class="data-card-heading">
       <div>
@@ -42,7 +45,20 @@
                 <td class="primary-cell">{{ money(order.total) }}</td>
                 <td>{{ order.fulfillment }}</td>
                 <td>
-                  <span class="status-pill">{{ order.status }}</span>
+                  <select
+                    class="inline-select"
+                    [value]="order.status.toLowerCase()"
+                    (change)="updateStatus(order.orderId, $event)"
+                    [attr.aria-label]="'Order status for ' + order.orderId"
+                  >
+                    <option value="pending">Pending</option>
+                    <option value="confirmed">Confirmed</option>
+                    <option value="processing">Processing</option>
+                    <option value="shipped">Shipped</option>
+                    <option value="delivered">Delivered</option>
+                    <option value="cancelled">Cancelled</option>
+                    <option value="returned">Returned</option>
+                  </select>
                 </td>
               </tr>
             }
@@ -50,7 +66,7 @@
         </table>
       </div>
       <footer class="data-footnote">
-        Orders are mapped from DummyJSON carts; the source does not include shipment details.
+        Order and fulfillment records are provided by the commerce API.
       </footer>
     }
   </section>

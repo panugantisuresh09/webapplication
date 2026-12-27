@@ -12,8 +12,36 @@
         Seller onboarding, KYC and tax verification, account approvals, and performance tracking.
       </p>
     </div>
-    <button class="data-action" type="button">＋ Onboard vendor</button>
+    <button class="data-action" type="button" (click)="showOnboard = !showOnboard">
+      ＋ Onboard vendor
+    </button>
   </header>
+  @if (actionMessage) {
+    <p class="mutation-message" role="status">{{ actionMessage }}</p>
+  }
+  @if (showOnboard) {
+    <form class="mutation-form" (submit)="createVendor($event)">
+      <label
+        >Business name<input name="businessName" [(ngModel)]="vendorForm.businessName" required
+      /></label>
+      <label
+        >Contact name<input name="contactName" [(ngModel)]="vendorForm.contactName" required
+      /></label>
+      <label
+        >Email<input name="email" type="email" [(ngModel)]="vendorForm.email" required
+      /></label>
+      <label>Category<input name="category" [(ngModel)]="vendorForm.category" required /></label>
+      <label>Country<input name="country" [(ngModel)]="vendorForm.country" required /></label>
+      <label>Region<input name="region" [(ngModel)]="vendorForm.region" required /></label>
+      <label>City<input name="city" [(ngModel)]="vendorForm.city" required /></label>
+      <div class="mutation-actions">
+        <button class="data-action" type="submit" [disabled]="submitting">
+          {{ submitting ? 'Submitting…' : 'Start onboarding' }}
+        </button>
+        <button class="secondary-action" type="button" (click)="showOnboard = false">Cancel</button>
+      </div>
+    </form>
+  }
   <section class="data-card">
     <header class="data-card-heading">
       <div>
@@ -47,10 +75,28 @@
                 <td>{{ vendor.region }}</td>
                 <td class="primary-cell">{{ money(vendor.gmv) }}</td>
                 <td>
-                  <span class="status-pill">{{ vendor.verification }}</span>
+                  <select
+                    class="inline-select"
+                    [value]="verificationValue(vendor.verification)"
+                    (change)="updateVerification(vendor.id, $event)"
+                    [attr.aria-label]="'Verification for ' + vendor.name"
+                  >
+                    <option value="pending">Pending</option>
+                    <option value="verified">Verified</option>
+                    <option value="rejected">Rejected</option>
+                  </select>
                 </td>
                 <td>
-                  <span class="status-pill">{{ vendor.status }}</span>
+                  <select
+                    class="inline-select"
+                    [value]="vendor.status.toLowerCase()"
+                    (change)="updateStatus(vendor.id, $event)"
+                    [attr.aria-label]="'Account status for ' + vendor.name"
+                  >
+                    <option value="active">Active</option>
+                    <option value="suspended">Suspended</option>
+                    <option value="inactive">Inactive</option>
+                  </select>
                 </td>
               </tr>
             }
@@ -58,7 +104,7 @@
         </table>
       </div>
       <footer class="data-footnote">
-        Vendor records are mapped from DummyJSON users; cart totals estimate GMV.
+        Vendor directory and GMV are provided by the commerce API.
       </footer>
     }
   </section>

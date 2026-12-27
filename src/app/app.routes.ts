@@ -10,6 +10,7 @@ import { VendorsPage } from './vendors/vendors';
 
 export const routes: Routes = [
   { path: 'login', component: Login, title: 'Sign in' },
+  { path: 'reset-password', component: Login, title: 'Reset password' },
   { path: '', pathMatch: 'full', redirectTo: 'login' },
   {
     path: '',

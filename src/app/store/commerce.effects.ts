@@ -1,37 +1,52 @@
+import { HttpErrorResponse } from '@angular/common/http';
 import { inject } from '@angular/core';
 import { Actions, createEffect, ofType } from '@ngrx/effects';
-import { catchError, forkJoin, from, map, mergeMap, of, switchMap, takeUntil } from 'rxjs';
+import { catchError, map, of, switchMap, takeUntil } from 'rxjs';
+import { ApiError, ProductRecord, VendorRecord } from '../models/api.models';
 import { CommerceApiService } from '../services/commerce-api.service';
 import * as ActionsStore from './commerce.actions';
 
-const money = (amount: number) => Math.round(amount * 100) / 100;
-const message = (error: unknown) =>
-  error instanceof Error ? error.message : 'Unable to load data from DummyJSON.';
+const errorMessage = (error: unknown): string => {
+  if (error instanceof HttpErrorResponse) {
+    const body = error.error as ApiError | null;
+    if (body?.error?.message) return body.error.message;
+    if (error.status === 0) return 'Cannot connect to the API at localhost:3000.';
+    return error.message;
+  }
+  return error instanceof Error ? error.message : 'The API request failed.';
+};
+
+const vendorFromApi = (vendor: VendorRecord) => ({
+  id: vendor.id,
+  name: vendor.name ?? vendor.businessName ?? vendor.id,
+  contact: vendor.contact ?? vendor.contactName ?? vendor.email ?? '',
+  category: vendor.category,
+  region: vendor.region ?? vendor.address?.region ?? vendor.address?.country ?? 'Unknown',
+  gmv: vendor.gmv,
+  verification: vendor.verification ?? vendor.verificationStatus ?? 'Pending',
+  status: vendor.status,
+});
+
+const productFromApi = (product: ProductRecord) => ({
+  id: product.id,
+  sku: product.sku,
+  product: product.product ?? product.title ?? product.sku,
+  category: product.category,
+  brand: product.brand,
+  inventory: product.inventory,
+  price: product.price,
+  status: product.inventory === 0 ? 'Out of stock' : product.status,
+});
 
 export const loadVendorsEffect = createEffect(
   (actions$ = inject(Actions), api = inject(CommerceApiService)) =>
     actions$.pipe(
       ofType(ActionsStore.loadVendors),
       switchMap(() =>
-        forkJoin({ users: api.getUsers(), carts: api.getCarts() }).pipe(
-          map(({ users, carts }) => {
-            const totals = new Map<number, number>();
-            for (const cart of carts.carts ?? [])
-              totals.set(cart.userId, (totals.get(cart.userId) ?? 0) + cart.discountedTotal);
-            const vendors = (users.users ?? []).map((user) => ({
-              id: `USR-${user.id}`,
-              name: user.company?.name || `${user.firstName} ${user.lastName}`,
-              contact: `${user.firstName} ${user.lastName}`,
-              category: user.company?.department || 'General merchandise',
-              region: user.address?.country || user.address?.state || 'Unknown',
-              gmv: money(totals.get(user.id) ?? 0),
-              verification: 'Verified' as const,
-              status: 'Active' as const,
-            }));
-            return ActionsStore.loadVendorsSuccess({ vendors });
-          }),
+        api.getVendors({ page: 1, pageSize: 100 }).pipe(
+          map(({ data }) => ActionsStore.loadVendorsSuccess({ vendors: data.map(vendorFromApi) })),
           catchError((error: unknown) =>
-            of(ActionsStore.loadVendorsFailure({ error: message(error) })),
+            of(ActionsStore.loadVendorsFailure({ error: errorMessage(error) })),
           ),
           takeUntil(actions$.pipe(ofType(ActionsStore.resetCommerceState))),
         ),
@@ -45,24 +60,12 @@ export const loadProductsEffect = createEffect(
     actions$.pipe(
       ofType(ActionsStore.loadProducts),
       switchMap(() =>
-        api.getProducts().pipe(
-          map((response) =>
-            ActionsStore.loadProductsSuccess({
-              products: (response.products ?? []).map((product) => ({
-                id: product.id,
-                sku: product.sku,
-                product: product.title,
-                category: product.category,
-                brand: product.brand || 'Unbranded',
-                inventory: product.stock,
-                price: product.price,
-                status: (product.stock === 0 ? 'Out of stock' : 'Approved') as
-                  'Out of stock' | 'Approved',
-              })),
-            }),
+        api.getProducts({ page: 1, pageSize: 100 }).pipe(
+          map(({ data }) =>
+            ActionsStore.loadProductsSuccess({ products: data.map(productFromApi) }),
           ),
           catchError((error: unknown) =>
-            of(ActionsStore.loadProductsFailure({ error: message(error) })),
+            of(ActionsStore.loadProductsFailure({ error: errorMessage(error) })),
           ),
           takeUntil(actions$.pipe(ofType(ActionsStore.resetCommerceState))),
         ),
@@ -76,28 +79,10 @@ export const loadOrdersEffect = createEffect(
     actions$.pipe(
       ofType(ActionsStore.loadOrders),
       switchMap(() =>
-        forkJoin({ users: api.getUsers(), carts: api.getCarts() }).pipe(
-          map(({ users, carts }) =>
-            ActionsStore.loadOrdersSuccess({
-              orders: (carts.carts ?? []).map((cart) => {
-                const customer = (users.users ?? []).find((user) => user.id === cart.userId);
-                return {
-                  orderId: `CART-${cart.id}`,
-                  customer: customer
-                    ? `${customer.firstName} ${customer.lastName}`
-                    : `Customer ${cart.userId}`,
-                  items: cart.totalQuantity,
-                  productCount: cart.totalProducts,
-                  placed: 'Live cart data',
-                  total: cart.discountedTotal,
-                  fulfillment: 'Digital API record',
-                  status: 'Confirmed' as const,
-                };
-              }),
-            }),
-          ),
+        api.getOrders({ page: 1, pageSize: 100 }).pipe(
+          map(({ data }) => ActionsStore.loadOrdersSuccess({ orders: data })),
           catchError((error: unknown) =>
-            of(ActionsStore.loadOrdersFailure({ error: message(error) })),
+            of(ActionsStore.loadOrdersFailure({ error: errorMessage(error) })),
           ),
           takeUntil(actions$.pipe(ofType(ActionsStore.resetCommerceState))),
         ),
@@ -111,26 +96,10 @@ export const loadSettlementsEffect = createEffect(
     actions$.pipe(
       ofType(ActionsStore.loadSettlements),
       switchMap(() =>
-        api.getCarts().pipe(
-          map((response) =>
-            ActionsStore.loadSettlementsSuccess({
-              settlements: (response.carts ?? []).map((cart) => {
-                const grossSales = money(cart.discountedTotal);
-                const commission = money(grossSales * 0.08);
-                return {
-                  settlementId: `SET-${cart.id}`,
-                  period: `Cart ${cart.id}`,
-                  grossSales,
-                  commissionRate: 8,
-                  commission,
-                  payout: money(grossSales - commission),
-                  status: 'Paid' as const,
-                };
-              }),
-            }),
-          ),
+        api.getSettlements({ page: 1, pageSize: 100 }).pipe(
+          map(({ data }) => ActionsStore.loadSettlementsSuccess({ settlements: data })),
           catchError((error: unknown) =>
-            of(ActionsStore.loadSettlementsFailure({ error: message(error) })),
+            of(ActionsStore.loadSettlementsFailure({ error: errorMessage(error) })),
           ),
           takeUntil(actions$.pipe(ofType(ActionsStore.resetCommerceState))),
         ),
@@ -144,81 +113,10 @@ export const loadDashboardDataEffect = createEffect(
     actions$.pipe(
       ofType(ActionsStore.loadDashboardData),
       switchMap(() =>
-        forkJoin({
-          users: api.getUsers(),
-          products: api.getProducts(),
-          carts: api.getCarts(),
-        }).pipe(
-          map(({ users, products, carts }) => {
-            const allUsers = users.users ?? [];
-            const allCarts = carts.carts ?? [];
-            const totals = new Map<number, number>();
-            for (const cart of allCarts)
-              totals.set(cart.userId, (totals.get(cart.userId) ?? 0) + cart.discountedTotal);
-            const vendors = allUsers.map((user) => ({
-              id: `USR-${user.id}`,
-              name: user.company?.name || `${user.firstName} ${user.lastName}`,
-              contact: `${user.firstName} ${user.lastName}`,
-              category: user.company?.department || 'General merchandise',
-              region: user.address?.country || user.address?.state || 'Unknown',
-              gmv: money(totals.get(user.id) ?? 0),
-              verification: 'Verified' as const,
-              status: 'Active' as const,
-            }));
-            const catalog = (products.products ?? []).map((product) => ({
-              id: product.id,
-              sku: product.sku,
-              product: product.title,
-              category: product.category,
-              brand: product.brand || 'Unbranded',
-              inventory: product.stock,
-              price: product.price,
-              status: (product.stock === 0 ? 'Out of stock' : 'Approved') as
-                'Out of stock' | 'Approved',
-            }));
-            const orders = allCarts.map((cart) => {
-              const customer = allUsers.find((user) => user.id === cart.userId);
-              return {
-                orderId: `CART-${cart.id}`,
-                customer: customer
-                  ? `${customer.firstName} ${customer.lastName}`
-                  : `Customer ${cart.userId}`,
-                items: cart.totalQuantity,
-                productCount: cart.totalProducts,
-                placed: 'Live cart data',
-                total: cart.discountedTotal,
-                fulfillment: 'Digital API record',
-                status: 'Confirmed' as const,
-              };
-            });
-            const settlements = allCarts.map((cart) => {
-              const grossSales = money(cart.discountedTotal);
-              const commission = money(grossSales * 0.08);
-              return {
-                settlementId: `SET-${cart.id}`,
-                period: `Cart ${cart.id}`,
-                grossSales,
-                commissionRate: 8,
-                commission,
-                payout: money(grossSales - commission),
-                status: 'Paid' as const,
-              };
-            });
-            return [
-              ActionsStore.loadVendorsSuccess({ vendors }),
-              ActionsStore.loadProductsSuccess({ products: catalog }),
-              ActionsStore.loadOrdersSuccess({ orders }),
-              ActionsStore.loadSettlementsSuccess({ settlements }),
-            ];
-          }),
-          mergeMap((successActions) => from(successActions)),
+        api.getDashboardSummary().pipe(
+          map((summary) => ActionsStore.loadDashboardDataSuccess({ summary })),
           catchError((error: unknown) =>
-            from([
-              ActionsStore.loadVendorsFailure({ error: message(error) }),
-              ActionsStore.loadProductsFailure({ error: message(error) }),
-              ActionsStore.loadOrdersFailure({ error: message(error) }),
-              ActionsStore.loadSettlementsFailure({ error: message(error) }),
-            ]),
+            of(ActionsStore.loadDashboardDataFailure({ error: errorMessage(error) })),
           ),
           takeUntil(actions$.pipe(ofType(ActionsStore.resetCommerceState))),
         ),
