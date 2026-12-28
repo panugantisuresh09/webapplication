@@ -1,0 +1,81 @@
+@if (isOpen) {
+  <section
+    id="commerce-chat"
+    class="chat-panel"
+    aria-label="Commerce assistant"
+    (keydown.escape)="toggle()"
+  >
+    <header class="chat-header">
+      <div class="chat-avatar" aria-hidden="true">
+        <span>✦</span>
+      </div>
+      <div>
+        <strong>Commerce assistant</strong>
+        <span>
+          {{ authenticated() ? 'Workspace assistant · Signed in' : 'Here to help · Guest mode' }}
+        </span>
+      </div>
+      <button type="button" class="chat-close" aria-label="Close chat" (click)="toggle()">×</button>
+    </header>
+
+    <div
+      #messageList
+      class="chat-messages"
+      role="log"
+      aria-live="polite"
+      aria-label="Chat messages"
+    >
+      @for (message of messages(); track $index) {
+        <p class="chat-message" [class.user-message]="message.role === 'user'">
+          {{ message.text }}
+          @if (message.action) {
+            <a class="chat-action" [routerLink]="message.action.route">{{ message.action.label }}</a>
+          }
+        </p>
+      }
+      @if (isLoading()) {
+        <p class="chat-loading" role="status">
+          <span class="typing-indicator" aria-hidden="true"><i></i><i></i><i></i></span>
+          {{ loadingLabel() }}
+        </p>
+      }
+    </div>
+
+    @if (!isLoading()) {
+      <div class="chat-suggestions" aria-label="Suggested questions">
+        @for (suggestion of suggestions; track suggestion) {
+          <button type="button" (click)="askSuggestion(suggestion)">{{ suggestion }}</button>
+        }
+      </div>
+    }
+
+    <form class="chat-form" (ngSubmit)="send()">
+      <input
+        type="text"
+        name="query"
+        [(ngModel)]="query"
+        [placeholder]="authenticated() ? 'Ask about orders, products…' : 'Ask me a question…'"
+        aria-label="Ask the commerce assistant"
+        maxlength="200"
+        autocomplete="off"
+      />
+      <button type="submit" [disabled]="isLoading() || !query.trim()" aria-label="Send message">
+        →
+      </button>
+    </form>
+  </section>
+}
+
+<button
+  type="button"
+  class="chat-launcher"
+  [attr.aria-expanded]="isOpen"
+  [attr.aria-controls]="isOpen ? 'commerce-chat' : null"
+  (click)="toggle()"
+  [attr.aria-label]="isOpen ? 'Close commerce assistant' : 'Open commerce assistant'"
+>
+  <span aria-hidden="true">{{ isOpen ? '×' : '✦' }}</span>
+  @if (!isOpen) {
+    <span class="launcher-label">Ask assistant</span>
+  }
+</button>
