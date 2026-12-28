@@ -1,4 +1,4 @@
-import { inject, Injectable } from '@angular/core';
+import { computed, inject, Injectable, signal } from '@angular/core';
 import { CanActivateFn, Router } from '@angular/router';
 import { HttpErrorResponse } from '@angular/common/http';
 import { Observable, catchError, map, of, switchMap, throwError } from 'rxjs';
@@ -8,21 +8,23 @@ import { CommerceApiService } from './services/commerce-api.service';
 @Injectable({ providedIn: 'root' })
 export class AuthState {
   private readonly api = inject(CommerceApiService);
-  private authenticated = false;
-  user: AuthUser | null = null;
+  private readonly userState = signal<AuthUser | null>(null);
+  readonly isAuthenticated = computed(() => this.userState() !== null);
+
+  get user(): AuthUser | null {
+    return this.userState();
+  }
 
   login(user: AuthUser): void {
-    this.user = user;
-    this.authenticated = true;
+    this.userState.set(user);
   }
 
   logout(): void {
-    this.user = null;
-    this.authenticated = false;
+    this.userState.set(null);
   }
 
   ensureAuthenticated(): Observable<boolean> {
-    if (this.authenticated) return of(true);
+    if (this.isAuthenticated()) return of(true);
     return this.api.getCurrentUser().pipe(
       catchError((error: unknown) => {
         if (error instanceof HttpErrorResponse && error.status === 401) {
